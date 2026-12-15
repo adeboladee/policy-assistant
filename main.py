@@ -1,21 +1,79 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
 
-app = FastAPI()
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
+
+from app.vector_store import search_documents
+from app.answer_generator import generate_answer
 
 
+app = FastAPI(title="Kestrel Nova Policy Assistant")
+
+
+# Validate incoming questions
 class AskRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("question")
+    @classmethod
+    def question_must_not_be_empty(cls, value):
+        if not value.strip():
+            raise ValueError("Question cannot be empty.")
+        return value
 
 
+# Handle invalid requests
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError
+):
+    return JSONResponse(
+        status_code=422,
+        content={"error": "Please provide a valid question."}
+    )
+
+
+# Home endpoint
 @app.get("/")
 def home():
-    return {"message": "Welcome to the Company Policy Assistant!"}
+    return {
+        "message": "Welcome to the Company Policy Assistant!"
+    }
 
 
+# Health check endpoint
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+
+
+# Main question endpoint
 @app.post("/ask")
 def ask_question(request: AskRequest):
-    return {
-        "question_received": request.question,
-        "message": "Your question has been received!"
-    }
+
+    try:
+        # Get the employee's question
+        question = request.question
+
+        # Find relevant policy sections
+        documents = search_documents(
+            question,
+            number_of_results=8
+        )
+
+        # Generate an answer using Gemini
+        result = generate_answer(question, documents)
+
+        # Return the answer and citations
+        return result
+
+    except Exception:
+        # Handle unexpected internal errors
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "The service encountered an internal error."
+            }
+        )
