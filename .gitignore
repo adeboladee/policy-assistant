@@ -16,3 +16,5 @@ chroma_db/
 
 # Test output
 .pytest_cache/
+
+.env
