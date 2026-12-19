@@ -1,13 +1,11 @@
-
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
-
-from app.vector_store import search_documents
-from app.answer_generator import generate_answer
+import logging
 
 
+logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="Kestrel Nova Policy Assistant")
 
 
@@ -54,6 +52,10 @@ def health_check():
 def ask_question(request: AskRequest):
 
     try:
+        # Import these only when someone asks a question
+        from app.vector_store import search_documents
+        from app.answer_generator import generate_answer
+
         # Get the employee's question
         question = request.question
 
@@ -70,7 +72,8 @@ def ask_question(request: AskRequest):
         return result
 
     except Exception:
-        # Handle unexpected internal errors
+        logging.exception("Error while processing /ask request")
+
         return JSONResponse(
             status_code=500,
             content={

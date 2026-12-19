@@ -2,7 +2,11 @@ from app.vector_store import search_documents
 from app.answer_generator import generate_answer
 
 # Ask a test question
-question = "Can I bring my dog to the office?"
+question = (
+    "I stayed in a hotel costing NGN 70,000 per night "
+    "on a domestic work trip. Is that within the limit, "
+    "and who needs to approve my claim?"
+)
 
 # Retrieve relevant policy sections
 documents = search_documents(question, number_of_results=8)
