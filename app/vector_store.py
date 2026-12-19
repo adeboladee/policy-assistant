@@ -2,6 +2,7 @@ from pathlib import Path
 import chromadb
 from app.document_loader import load_documents
 from app.embeddings import generate_embeddings
+from app.query_generator import generate_search_queries
 
 DB_FOLDER = Path(__file__).resolve().parent.parent / "chroma_db"
 
@@ -49,35 +50,74 @@ def store_documents():
     print(f"Successfully stored {len(documents)} policy sections!")
 
 
+
+
+
 def search_documents(question, number_of_results=5):
-    # 1. Check whether the collection contains documents
     total_documents = collection.count()
 
     if total_documents == 0:
         return []
 
-    # 2. Convert the employee's question into an embedding
-    question_embedding = generate_embeddings([question])
+    # Keep the original question
+    search_questions = [question]
 
-    # 3. Search ChromaDB for similar policy sections
-    results = collection.query(
-        query_embeddings=question_embedding.tolist(),
-        n_results=min(number_of_results, total_documents)
+    # Generate alternative search queries
+    generated_queries = generate_search_queries(question)
+    search_questions.extend(generated_queries)
+
+    # Store documents and their combined RRF scores
+    documents_found = {}
+
+    # RRF constant
+    k = 60
+
+    # Search using each question
+    for search_question in search_questions:
+        question_embedding = generate_embeddings([search_question])
+
+        results = collection.query(
+            query_embeddings=question_embedding.tolist(),
+            n_results=min(number_of_results, total_documents)
+        )
+
+        print(f"\nSearch query: {search_question}")
+
+        for rank, document_id in enumerate(results["ids"][0], start=1):
+            metadata = results["metadatas"][0][rank - 1]
+            print(
+                rank,
+                metadata["doc_id"],
+                metadata["section"]
+            )
+
+        # Examine each result in its ranking position
+        for rank, document_id in enumerate(results["ids"][0], start=1):
+
+            # Calculate the RRF score
+            score = 1 / (k + rank)
+
+            if document_id not in documents_found:
+                documents_found[document_id] = {
+                    "id": document_id,
+                    "content": results["documents"][0][rank - 1],
+                    "doc_id": results["metadatas"][0][rank - 1]["doc_id"],
+                    "section": results["metadatas"][0][rank - 1]["section"],
+                    "rrf_score": 0
+                }
+
+            # Add this ranking's contribution
+            documents_found[document_id]["rrf_score"] += score
+
+    # Sort by combined RRF score (highest first)
+    sorted_documents = sorted(
+        documents_found.values(),
+        key=lambda document: document["rrf_score"],
+        reverse=True
     )
 
-    # 4. Organise the search results
-    documents_found = []
-
-    for i in range(len(results["ids"][0])):
-        documents_found.append({
-            "id": results["ids"][0][i],
-            "content": results["documents"][0][i],
-            "doc_id": results["metadatas"][0][i]["doc_id"],
-            "section": results["metadatas"][0][i]["section"],
-            "distance": results["distances"][0][i]
-        })
-
-    return documents_found
+    # Return only the best results
+    return sorted_documents[:number_of_results + 4]
 
 
 if __name__ == "__main__":
