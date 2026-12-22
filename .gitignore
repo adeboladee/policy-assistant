@@ -16,3 +16,6 @@ chroma_db/
 
 # Test output
 .pytest_cache/
+
+# Local Gemini connection test
+test_gemini.py
