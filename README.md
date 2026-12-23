@@ -29,10 +29,16 @@ policy-assistant/
 │   └── company policy Markdown files
 ├── tests/
 │   ├── __init__.py
-│   └── test_api.py
+│   ├── test_api.py
+│   ├── test_all_questions.py
+│   ├── test_answer.py
+│   ├── test_query_generator.py
+│   └── test_retrieval.py
 ├── main.py
 ├── test_questions.csv
 ├── results.csv
+├── requirements.txt
+├── pytest.ini
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -64,7 +70,13 @@ pip install -r requirements.txt
 
 ### 4. Configure environment variables
 
-Create a `.env` file in the project root and add your Gemini API key:
+Create your `.env` file from the example:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Add your Gemini API key to `.env`:
 
 ```env
 GEMINI_API_KEY=your_api_key_here
@@ -102,7 +114,7 @@ Example response:
 
 ```json
 {
-	"status": "ok"
+    "status": "ok"
 }
 ```
 
@@ -114,21 +126,35 @@ Example request:
 
 ```json
 {
-	"question": "How many days of annual leave do I get?"
+    "question": "How many days of annual leave do I get?"
 }
 ```
 
 A successful response includes the question, answer, and citations. If the information is not covered by the policies, the assistant returns `answered: false` with an empty citations list.
 
+## Running Tests
+
+Run the API tests with:
+
+```powershell
+pytest -v tests/test_api.py
+```
+
+Run the full test suite with:
+
+```powershell
+pytest -v
+```
+
 ## Evaluation
 
 The system was evaluated using 15 predefined employee questions covering the supplied company policies.
 
-| Evaluation result   |  Count |
-| ------------------- | -----: |
-| Correct answers     |     12 |
-| Correct refusals    |      3 |
-| Failures            |      0 |
+| Evaluation result | Count |
+|---|---:|
+| Correct answers | 12 |
+| Correct refusals | 3 |
+| Failures | 0 |
 | **Total questions** | **15** |
 
 The evaluation results are recorded in `results.csv`.
